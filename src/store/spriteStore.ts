@@ -12,8 +12,28 @@ import type {
   OriginPoint,
   PropertySchema,
   PropertyValue,
-  PropertyType
+  PropertyType,
+  ProjectManifest,
+  FolderNode
 } from '../types';
+import {
+  openFolder,
+  readManifest,
+  writeManifest,
+  scanImagesRecursive,
+  getAttachedImagesFromManifest,
+  readSheetData,
+  writeSheetData,
+  readImageAsDataUrl,
+  getJsonPathForImage,
+  addSheetToManifest,
+  removeSheetFromManifest,
+  deleteFile,
+  updateExpandedFolders,
+  createDefaultManifest,
+} from '../utils/project';
+import { exportFullJson } from '../utils/exporter';
+import { convertImportedSprites, convertImportedAnimations } from '../utils/importer';
 
 // Helper to generate unique IDs
 let idCounter = 0;
@@ -128,6 +148,28 @@ interface SpriteStore {
   addProperty: (animationId: string, frameId: string, property: Omit<FrameProperty, 'id'>) => void;
   updateProperty: (animationId: string, frameId: string, propertyId: string, updates: Partial<FrameProperty>) => void;
   removeProperty: (animationId: string, frameId: string, propertyId: string) => void;
+
+  // Project state
+  directoryHandle: FileSystemDirectoryHandle | null;
+  projectManifest: ProjectManifest | null;
+  fileTree: FolderNode | null;
+  activeImagePath: string | null;
+  isDirty: boolean;
+  sidebarCollapsed: boolean;
+  isLoadingSheet: boolean;
+  sheetLoadError: string | null;
+
+  // Project actions
+  openProject: () => Promise<void>;
+  closeProject: () => void;
+  refreshProject: () => Promise<void>;
+  selectSheet: (imagePath: string) => Promise<void>;
+  saveCurrentSheet: () => Promise<void>;
+  detachSheet: (imagePath: string) => Promise<void>;
+  toggleSidebar: () => void;
+  toggleFolder: (folderPath: string) => void;
+  markDirty: () => void;
+  clearDirty: () => void;
 }
 
 export const useSpriteStore = create<SpriteStore>((set) => ({
@@ -706,4 +748,248 @@ export const useSpriteStore = create<SpriteStore>((set) => ({
           : a
       ),
     })),
+
+  // Project state
+  directoryHandle: null,
+  projectManifest: null,
+  fileTree: null,
+  activeImagePath: null,
+  isDirty: false,
+  sidebarCollapsed: false,
+  isLoadingSheet: false,
+  sheetLoadError: null,
+
+  // Project actions
+  openProject: async () => {
+    try {
+      const handle = await openFolder();
+      const manifest = await readManifest(handle);
+      const attachedImages = getAttachedImagesFromManifest(manifest);
+      const fileTree = await scanImagesRecursive(handle, attachedImages);
+      
+      // If manifest didn't exist, write it now
+      await writeManifest(handle, manifest);
+      
+      set({
+        directoryHandle: handle,
+        projectManifest: manifest,
+        fileTree,
+        activeImagePath: null,
+        spriteSheet: null,
+        sprites: [],
+        animations: [],
+        isDirty: false,
+        sheetLoadError: null,
+      });
+    } catch (err) {
+      // User cancelled or error
+      console.error('Failed to open project:', err);
+    }
+  },
+
+  closeProject: () => {
+    set({
+      directoryHandle: null,
+      projectManifest: null,
+      fileTree: null,
+      activeImagePath: null,
+      spriteSheet: null,
+      sprites: [],
+      animations: [],
+      isDirty: false,
+      sheetLoadError: null,
+    });
+  },
+
+  refreshProject: async () => {
+    const state = useSpriteStore.getState();
+    if (!state.directoryHandle || !state.projectManifest) return;
+    
+    try {
+      const attachedImages = getAttachedImagesFromManifest(state.projectManifest);
+      const fileTree = await scanImagesRecursive(state.directoryHandle, attachedImages);
+      set({ fileTree });
+    } catch (err) {
+      console.error('Failed to refresh project:', err);
+    }
+  },
+
+  selectSheet: async (imagePath: string) => {
+    const state = useSpriteStore.getState();
+    if (!state.directoryHandle) return;
+    
+    // Don't reload if already selected
+    if (state.activeImagePath === imagePath) return;
+    
+    set({ isLoadingSheet: true, sheetLoadError: null });
+    
+    try {
+      // Load image
+      const imageData = await readImageAsDataUrl(state.directoryHandle, imagePath);
+      
+      // Get image dimensions
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load image'));
+        img.src = imageData;
+      });
+      
+      // Try to load sheet data
+      const jsonPath = getJsonPathForImage(imagePath);
+      const sheetData = await readSheetData(state.directoryHandle, jsonPath);
+      
+      let sprites: Sprite[] = [];
+      let animations: Animation[] = [];
+      
+      if (sheetData) {
+        // Convert imported data to internal format
+        if (sheetData.sprites && sheetData.sprites.length > 0) {
+          sprites = convertImportedSprites(sheetData.sprites);
+        }
+        if (sheetData.animations && sheetData.animations.length > 0) {
+          animations = convertImportedAnimations(sheetData.animations, sprites);
+        }
+      }
+      
+      set({
+        activeImagePath: imagePath,
+        spriteSheet: {
+          name: imagePath.split('/').pop() || imagePath,
+          imageData,
+          width: img.width,
+          height: img.height,
+        },
+        sprites,
+        animations,
+        selectedSpriteId: null,
+        selectedAnimationId: animations.length > 0 ? animations[0].id : null,
+        selectedFrameIds: [],
+        isDirty: false,
+        isLoadingSheet: false,
+        sheetLoadError: null,
+        zoom: 1,
+        panOffset: { x: 0, y: 0 },
+      });
+    } catch (err) {
+      console.error('Failed to load sheet:', err);
+      set({
+        isLoadingSheet: false,
+        sheetLoadError: err instanceof Error ? err.message : 'Failed to load sheet',
+      });
+    }
+  },
+
+  saveCurrentSheet: async () => {
+    const state = useSpriteStore.getState();
+    if (!state.directoryHandle || !state.activeImagePath || !state.spriteSheet) return;
+    
+    try {
+      const imagePath = state.activeImagePath;
+      const jsonPath = getJsonPathForImage(imagePath);
+      
+      // Build sheet data using existing exporter
+      const exportData = exportFullJson(
+        imagePath.split('/').pop() || imagePath,
+        state.sprites,
+        state.animations
+      );
+      
+      // Write the JSON file
+      await writeSheetData(state.directoryHandle, jsonPath, exportData);
+      
+      // Update manifest if this is a newly attached sheet
+      let manifest = state.projectManifest;
+      if (manifest) {
+        const wasAttached = manifest.sheets.some(s => s.image === imagePath);
+        if (!wasAttached) {
+          manifest = addSheetToManifest(manifest, imagePath);
+          await writeManifest(state.directoryHandle, manifest);
+          
+          // Refresh file tree to update attachment status
+          const attachedImages = getAttachedImagesFromManifest(manifest);
+          const fileTree = await scanImagesRecursive(state.directoryHandle, attachedImages);
+          
+          set({ projectManifest: manifest, fileTree, isDirty: false });
+        } else {
+          set({ isDirty: false });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to save sheet:', err);
+      alert('Failed to save: ' + (err instanceof Error ? err.message : 'Unknown error'));
+    }
+  },
+
+  detachSheet: async (imagePath: string) => {
+    const state = useSpriteStore.getState();
+    if (!state.directoryHandle || !state.projectManifest) return;
+    
+    const jsonPath = getJsonPathForImage(imagePath);
+    
+    try {
+      // Delete the JSON file
+      await deleteFile(state.directoryHandle, jsonPath);
+      
+      // Update manifest
+      const manifest = removeSheetFromManifest(state.projectManifest, imagePath);
+      await writeManifest(state.directoryHandle, manifest);
+      
+      // Refresh file tree
+      const attachedImages = getAttachedImagesFromManifest(manifest);
+      const fileTree = await scanImagesRecursive(state.directoryHandle, attachedImages);
+      
+      // If the detached sheet was active, clear the editor
+      if (state.activeImagePath === imagePath) {
+        set({
+          projectManifest: manifest,
+          fileTree,
+          activeImagePath: null,
+          spriteSheet: null,
+          sprites: [],
+          animations: [],
+          isDirty: false,
+        });
+      } else {
+        set({ projectManifest: manifest, fileTree });
+      }
+    } catch (err) {
+      console.error('Failed to detach sheet:', err);
+      alert('Failed to detach: ' + (err instanceof Error ? err.message : 'Unknown error'));
+    }
+  },
+
+  toggleSidebar: () => {
+    set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed }));
+  },
+
+  toggleFolder: (folderPath: string) => {
+    const state = useSpriteStore.getState();
+    if (!state.projectManifest) return;
+    
+    const expandedFolders = [...state.projectManifest.settings.expandedFolders];
+    const index = expandedFolders.indexOf(folderPath);
+    
+    if (index === -1) {
+      expandedFolders.push(folderPath);
+    } else {
+      expandedFolders.splice(index, 1);
+    }
+    
+    const manifest = updateExpandedFolders(state.projectManifest, expandedFolders);
+    set({ projectManifest: manifest });
+    
+    // Save manifest in background
+    if (state.directoryHandle) {
+      writeManifest(state.directoryHandle, manifest).catch(console.error);
+    }
+  },
+
+  markDirty: () => {
+    set({ isDirty: true });
+  },
+
+  clearDirty: () => {
+    set({ isDirty: false });
+  },
 }));

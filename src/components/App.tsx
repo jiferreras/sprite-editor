@@ -1,9 +1,11 @@
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import { useSpriteStore } from '../store/spriteStore';
 import SpritesTab from './SpritesTab/SpritesTab';
 import AnimationsTab from './AnimationsTab/AnimationsTab';
+import SheetSidebar from './SheetSidebar';
 import { exportFullJson, downloadJson } from '../utils/exporter';
 import { readJsonFile, parseImportedJson, convertImportedSprites, convertImportedAnimations } from '../utils/importer';
+import { isProjectModeSupported } from '../utils/project';
 import { setPreference } from '../utils/preferences';
 import styles from '../styles/App.module.css';
 import '../styles/globals.css';
@@ -17,9 +19,82 @@ function App() {
     animations,
     setSprites,
     importAnimations,
+    // Project state
+    directoryHandle,
+    activeImagePath,
+    isDirty,
+    openProject,
+    closeProject,
+    saveCurrentSheet,
+    toggleSidebar,
+    markDirty,
   } = useSpriteStore();
   
   const jsonInputRef = useRef<HTMLInputElement>(null);
+  const hasProject = directoryHandle !== null;
+  const projectSupported = isProjectModeSupported();
+
+  // Mark dirty when sprites or animations change (only in project mode)
+  useEffect(() => {
+    if (hasProject && activeImagePath) {
+      // We use a ref to track if this is the initial load
+      const unsubSprites = useSpriteStore.subscribe(
+        (state) => state.sprites,
+        () => {
+          if (useSpriteStore.getState().directoryHandle && useSpriteStore.getState().activeImagePath) {
+            markDirty();
+          }
+        }
+      );
+      const unsubAnimations = useSpriteStore.subscribe(
+        (state) => state.animations,
+        () => {
+          if (useSpriteStore.getState().directoryHandle && useSpriteStore.getState().activeImagePath) {
+            markDirty();
+          }
+        }
+      );
+      return () => {
+        unsubSprites();
+        unsubAnimations();
+      };
+    }
+  }, [hasProject, activeImagePath, markDirty]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+B - Toggle sidebar
+      if (e.ctrlKey && e.key === 'b') {
+        e.preventDefault();
+        toggleSidebar();
+      }
+      // Ctrl+S - Save (in project mode)
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        if (hasProject && activeImagePath) {
+          saveCurrentSheet();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleSidebar, saveCurrentSheet, hasProject, activeImagePath]);
+
+  // Warn before closing with unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   const handleExport = useCallback(async () => {
     if (!spriteSheet || sprites.length === 0) return;
@@ -74,6 +149,24 @@ function App() {
     e.target.value = '';
   };
 
+  const handleOpenProject = useCallback(async () => {
+    await openProject();
+  }, [openProject]);
+
+  const handleCloseProject = useCallback(() => {
+    if (isDirty) {
+      const confirmed = window.confirm('You have unsaved changes. Are you sure you want to close the project?');
+      if (!confirmed) return;
+    }
+    closeProject();
+  }, [closeProject, isDirty]);
+
+  const handleSave = useCallback(async () => {
+    if (hasProject && activeImagePath) {
+      await saveCurrentSheet();
+    }
+  }, [hasProject, activeImagePath, saveCurrentSheet]);
+
   return (
     <div className={styles.app}>
       <header className={styles.header}>
@@ -105,35 +198,79 @@ function App() {
         </nav>
 
         <div className={styles.headerActions}>
-          <input
-            ref={jsonInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={handleJsonFileChange}
-            style={{ display: 'none' }}
-          />
-          <button 
-            className={styles.headerBtn}
-            onClick={handleImportClick}
-            title="Import JSON"
-          >
-            Import
-          </button>
-          <button 
-            className={styles.headerBtn}
-            onClick={handleExport}
-            disabled={!spriteSheet || sprites.length === 0}
-            title="Export JSON"
-          >
-            Export
-          </button>
+          {/* Project mode buttons */}
+          {projectSupported && (
+            <>
+              {hasProject ? (
+                <>
+                  <button
+                    className={`${styles.headerBtn} ${isDirty ? styles.headerBtnDirty : ''}`}
+                    onClick={handleSave}
+                    disabled={!activeImagePath}
+                    title="Save (Ctrl+S)"
+                  >
+                    Save{isDirty ? '*' : ''}
+                  </button>
+                  <button
+                    className={styles.headerBtn}
+                    onClick={handleCloseProject}
+                    title="Close Project"
+                  >
+                    Close
+                  </button>
+                </>
+              ) : (
+                <button
+                  className={styles.headerBtn}
+                  onClick={handleOpenProject}
+                  title="Open Project Folder"
+                >
+                  Open Project
+                </button>
+              )}
+            </>
+          )}
+
+          {/* Legacy single-file import/export (hidden when project is open) */}
+          {!hasProject && (
+            <>
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleJsonFileChange}
+                style={{ display: 'none' }}
+              />
+              <button 
+                className={styles.headerBtn}
+                onClick={handleImportClick}
+                title="Import JSON"
+              >
+                Import
+              </button>
+              <button 
+                className={styles.headerBtn}
+                onClick={handleExport}
+                disabled={!spriteSheet || sprites.length === 0}
+                title="Export JSON"
+              >
+                Export
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      <main className={styles.main}>
-        {activeTab === 'sprites' && <SpritesTab />}
-        {activeTab === 'animations' && <AnimationsTab />}
-      </main>
+      <div className={styles.body}>
+        {/* Sidebar */}
+        {projectSupported && <SheetSidebar />}
+
+        {/* Main content */}
+        <main className={styles.main}>
+          {activeTab === 'sprites' && <SpritesTab />}
+          {activeTab === 'animations' && <AnimationsTab />}
+        </main>
+      </div>
     </div>
   );
 }

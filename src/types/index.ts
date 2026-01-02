@@ -165,3 +165,52 @@ export interface AnimationExport {
   }>;
 }
 
+// Project Types
+
+export interface ProjectSettings {
+  defaultGridWidth: number;
+  defaultGridHeight: number;
+  expandedFolders: string[]; // paths of expanded folders
+}
+
+export interface SheetEntry {
+  image: string;  // relative path from project root
+  data: string;   // relative path to json
+}
+
+export interface ProjectManifest {
+  version: number;
+  name: string;
+  settings: ProjectSettings;
+  sheets: SheetEntry[];
+}
+
+export interface ImageFileNode {
+  type: 'file';
+  name: string;         // filename only
+  path: string;         // full relative path
+  isAttached: boolean;
+}
+
+export interface FolderNode {
+  type: 'folder';
+  name: string;
+  path: string;
+  children: (FolderNode | ImageFileNode)[];
+}
+
+export type FileTreeNode = FolderNode | ImageFileNode;
+
+// Sheet data structure (what's stored in each .json file)
+export interface SheetData {
+  image: string;
+  sprites: Array<{
+    name: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
+  animations?: AnimationExport['animations'];
+}
+
