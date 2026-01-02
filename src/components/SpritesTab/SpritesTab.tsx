@@ -10,27 +10,8 @@ function SpritesTab() {
   const { spriteSheet, sprites } = useSpriteStore();
   const [isDragOver, setIsDragOver] = useState(false);
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-  }, []);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    
-    const file = e.dataTransfer.files[0];
-    if (file && file.type === 'image/png') {
-      handleFileLoad(file);
-    }
-  }, []);
-
-  const handleFileLoad = (file: File) => {
+  // Declare handleFileLoad first so it can be used in handleDrop
+  const handleFileLoad = useCallback((file: File) => {
     // Save the PNG path for next time
     setPreference('lastPngPath', file.name);
     
@@ -52,7 +33,27 @@ function SpritesTab() {
       img.src = dataUrl;
     };
     reader.readAsDataURL(file);
-  };
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'image/png') {
+      handleFileLoad(file);
+    }
+  }, [handleFileLoad]);
 
   return (
     <div className={styles.container}>

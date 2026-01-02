@@ -17,6 +17,7 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   'integer': 'Integer',
   'float': 'Float',
   'string': 'String',
+  'boolean': 'Boolean',
 };
 
 function getDefaultValue(type: PropertyType): PropertyValue {
@@ -35,6 +36,8 @@ function getDefaultValue(type: PropertyType): PropertyValue {
       return 0.0;
     case 'string':
       return '';
+    case 'boolean':
+      return false;
   }
 }
 
@@ -49,18 +52,19 @@ function PropertyItem({ property, onUpdate, onRemove }: PropertyItemProps) {
     onUpdate({ name: e.target.value });
   };
 
-  const handleValueChange = (key: string, val: string | number) => {
-    const currentValue = property.value as Record<string, unknown>;
-    
+  const handleValueChange = (key: string, val: string | number | boolean) => {
     if (property.type === 'integer') {
       onUpdate({ value: parseInt(val as string) || 0 });
     } else if (property.type === 'float') {
       onUpdate({ value: parseFloat(val as string) || 0 });
     } else if (property.type === 'string') {
       onUpdate({ value: val as string });
-    } else if (typeof currentValue === 'object') {
+    } else if (property.type === 'boolean') {
+      onUpdate({ value: val as boolean });
+    } else if (typeof property.value === 'object' && property.value !== null) {
+      const currentValue = property.value as { x: number; y: number; width?: number; height?: number; radius?: number };
       onUpdate({ 
-        value: { ...currentValue, [key]: typeof val === 'string' ? parseFloat(val) || 0 : val } 
+        value: { ...currentValue, [key]: typeof val === 'string' ? parseFloat(val) || 0 : val } as PropertyValue
       });
     }
   };
@@ -221,6 +225,20 @@ function PropertyItem({ property, onUpdate, onRemove }: PropertyItemProps) {
               value={value as string}
               onChange={(e) => handleValueChange('', e.target.value)}
             />
+          </div>
+        );
+      
+      case 'boolean':
+        return (
+          <div className={styles.propertyFieldRow}>
+            <label>
+              <input
+                type="checkbox"
+                checked={value as boolean}
+                onChange={(e) => handleValueChange('', e.target.checked)}
+              />
+              {value ? 'true' : 'false'}
+            </label>
           </div>
         );
     }

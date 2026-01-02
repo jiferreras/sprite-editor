@@ -517,7 +517,8 @@ export const useSpriteStore = create<SpriteStore>((set) => ({
           ...a,
           propertySchema: a.propertySchema.filter((p) => p.id !== propertyId),
           frames: a.frames.map((f) => {
-            const { [propertyId]: _, ...restValues } = f.propertyValues;
+            const { [propertyId]: _removed, ...restValues } = f.propertyValues;
+            void _removed; // Explicitly ignore the removed property
             return { ...f, propertyValues: restValues };
           }),
         };
@@ -657,7 +658,7 @@ export const useSpriteStore = create<SpriteStore>((set) => ({
                 ...a,
                 frames: a.frames.map((f) =>
                   f.id === frameId
-                    ? { ...f, properties: [...f.properties, newProperty] }
+                    ? { ...f, properties: [...(f.properties || []), newProperty] }
                     : f
                 ),
               }
@@ -676,7 +677,7 @@ export const useSpriteStore = create<SpriteStore>((set) => ({
                 f.id === frameId
                   ? {
                       ...f,
-                      properties: f.properties.map((p) =>
+                      properties: (f.properties || []).map((p) =>
                         p.id === propertyId ? { ...p, ...updates } : p
                       ),
                     }
@@ -697,7 +698,7 @@ export const useSpriteStore = create<SpriteStore>((set) => ({
                 f.id === frameId
                   ? {
                       ...f,
-                      properties: f.properties.filter((p) => p.id !== propertyId),
+                      properties: (f.properties || []).filter((p) => p.id !== propertyId),
                     }
                   : f
               ),

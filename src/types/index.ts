@@ -130,7 +130,7 @@ export interface AnimationFrame {
   manualRegion: ManualRegion | null;
   origin: OriginPoint;
   duration: number;
-  properties: FrameProperty[];  // Legacy, kept for backwards compatibility
+  properties?: FrameProperty[];  // Legacy, kept for backwards compatibility (optional)
   propertyValues: Record<string, PropertyValue>; // keyed by schema property id
   metadata?: Record<string, unknown>; // Custom JSON metadata
 }

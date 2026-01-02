@@ -416,8 +416,11 @@ function FrameTimeline({ animation }: FrameTimelineProps) {
   // Auto-open add frames dialog when creating a new animation
   useEffect(() => {
     if (shouldOpenAddFrames) {
-      setShowAddModal(true);
-      setShouldOpenAddFrames(false);
+      // Use microtask to avoid synchronous setState in effect
+      queueMicrotask(() => {
+        setShowAddModal(true);
+        setShouldOpenAddFrames(false);
+      });
     }
   }, [shouldOpenAddFrames, setShouldOpenAddFrames]);
 

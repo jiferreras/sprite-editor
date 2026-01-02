@@ -143,7 +143,7 @@ function FrameEditor({ animationId, frames, schema }: FrameEditorProps) {
           <div className={styles.section}>
             <div className={styles.sectionTitle}>Origin Point</div>
             <OriginSelector
-              value={originValue === 'mixed' ? { preset: 'center' } : originValue}
+              value={originValue === 'mixed' ? { preset: 'center', custom: null } : originValue}
               onChange={handleOriginChange}
               showMixedHint={originValue === 'mixed'}
             />

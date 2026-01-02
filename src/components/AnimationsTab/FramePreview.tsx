@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { useSpriteStore } from '../../store/spriteStore';
-import { getOriginCoordinates } from './OriginSelector';
+import { getOriginCoordinates } from '../../utils/origin';
 import type { AnimationFrame, BoxValue, CircleValue, PropertySchema, PropertyValue, PixelPointValue } from '../../types';
 import styles from '../../styles/AnimationsTab.module.css';
 
@@ -150,7 +150,7 @@ function FramePreview({ frame, schema = [] }: FramePreviewProps) {
       
       if (draggingHandle.type === 'box') {
         const startVal = dragStartValue.current as BoxValue;
-        let newValue: BoxValue = { ...startVal };
+        const newValue: BoxValue = { ...startVal };
         
         switch (draggingHandle.handle) {
           case 'center':
@@ -203,7 +203,7 @@ function FramePreview({ frame, schema = [] }: FramePreviewProps) {
         updateFramesPropertyValue(selectedAnimationId, frameIdsToUpdate, propId, newValue);
       } else if (draggingHandle.type === 'circle') {
         const startVal = dragStartValue.current as CircleValue;
-        let newValue: CircleValue = { ...startVal };
+        const newValue: CircleValue = { ...startVal };
         
         if (draggingHandle.handle === 'center') {
           newValue.x = startVal.x + dx;
@@ -219,7 +219,7 @@ function FramePreview({ frame, schema = [] }: FramePreviewProps) {
       } else if (draggingHandle.type === 'point') {
         const startVal = dragStartValue.current as PixelPointValue;
         const isPercent = schemaProp?.type === 'percent-point';
-        let newValue: PixelPointValue = { ...startVal };
+        const newValue: PixelPointValue = { ...startVal };
         
         newValue.x = startVal.x + dx;
         newValue.y = startVal.y + dy;

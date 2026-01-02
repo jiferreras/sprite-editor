@@ -1,6 +1,29 @@
 import type { Sprite, SpriteExport, Animation, AnimationExport } from '../types';
 import { setPreference, getPreference } from './preferences';
 
+// Type declarations for File System Access API
+declare global {
+  interface Window {
+    showSaveFilePicker?: (options?: {
+      suggestedName?: string;
+      types?: Array<{
+        description: string;
+        accept: Record<string, string[]>;
+      }>;
+    }) => Promise<FileSystemFileHandle>;
+  }
+}
+
+interface FileSystemFileHandle {
+  name: string;
+  createWritable: () => Promise<FileSystemWritableFileStream>;
+}
+
+interface FileSystemWritableFileStream {
+  write: (data: Blob) => Promise<void>;
+  close: () => Promise<void>;
+}
+
 /**
  * Export sprites to JSON format
  */
@@ -85,7 +108,7 @@ export async function downloadJson(data: SpriteExport | FullExport, filename: st
   const suggestedName = lastPath || filename;
 
   // Try to use File System Access API for "Save As" dialog
-  if ('showSaveFilePicker' in window) {
+  if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName,

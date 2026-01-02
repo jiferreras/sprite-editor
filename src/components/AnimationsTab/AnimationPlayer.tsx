@@ -26,53 +26,56 @@ function AnimationPlayer({ animation }: AnimationPlayerProps) {
     return (frame.duration * 1000) / animation.fps;
   }, [animation.frames, animation.fps]);
 
-  // Animation loop
-  const animate = useCallback((timestamp: number) => {
-    if (!isPlaying || animation.frames.length === 0) return;
-
-    if (lastTimeRef.current === 0) {
-      lastTimeRef.current = timestamp;
+  // Start/stop animation loop using refs for the animation function
+  useEffect(() => {
+    if (!isPlaying || animation.frames.length === 0) {
+      return;
     }
 
-    const deltaTime = timestamp - lastTimeRef.current;
-    lastTimeRef.current = timestamp;
-    frameTimeRef.current += deltaTime;
+    lastTimeRef.current = 0;
+    frameTimeRef.current = 0;
+    let currentIndex = currentFrameIndex;
 
-    const frameDuration = getFrameDuration(currentFrameIndex);
-
-    if (frameTimeRef.current >= frameDuration) {
-      frameTimeRef.current = 0;
-      
-      const nextIndex = currentFrameIndex + 1;
-      if (nextIndex >= animation.frames.length) {
-        if (isLooping) {
-          setCurrentFrameIndex(0);
-        } else {
-          setIsPlaying(false);
-          return;
-        }
-      } else {
-        setCurrentFrameIndex(nextIndex);
+    const animate = (timestamp: number) => {
+      if (lastTimeRef.current === 0) {
+        lastTimeRef.current = timestamp;
       }
-    }
+
+      const deltaTime = timestamp - lastTimeRef.current;
+      lastTimeRef.current = timestamp;
+      frameTimeRef.current += deltaTime;
+
+      const frameDuration = getFrameDuration(currentIndex);
+
+      if (frameTimeRef.current >= frameDuration) {
+        frameTimeRef.current = 0;
+        
+        const nextIndex = currentIndex + 1;
+        if (nextIndex >= animation.frames.length) {
+          if (isLooping) {
+            currentIndex = 0;
+            setCurrentFrameIndex(0);
+          } else {
+            setIsPlaying(false);
+            return;
+          }
+        } else {
+          currentIndex = nextIndex;
+          setCurrentFrameIndex(nextIndex);
+        }
+      }
+
+      animationFrameRef.current = requestAnimationFrame(animate);
+    };
 
     animationFrameRef.current = requestAnimationFrame(animate);
-  }, [isPlaying, animation.frames.length, currentFrameIndex, isLooping, getFrameDuration]);
-
-  // Start/stop animation loop
-  useEffect(() => {
-    if (isPlaying && animation.frames.length > 0) {
-      lastTimeRef.current = 0;
-      frameTimeRef.current = 0;
-      animationFrameRef.current = requestAnimationFrame(animate);
-    }
 
     return () => {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [isPlaying, animate, animation.frames.length]);
+  }, [isPlaying, animation.frames.length, isLooping, getFrameDuration, currentFrameIndex]);
 
   // Update selected frame when current frame changes during playback
   useEffect(() => {
@@ -83,8 +86,10 @@ function AnimationPlayer({ animation }: AnimationPlayerProps) {
 
   // Reset when animation changes
   useEffect(() => {
-    setCurrentFrameIndex(0);
-    setIsPlaying(false);
+    queueMicrotask(() => {
+      setCurrentFrameIndex(0);
+      setIsPlaying(false);
+    });
   }, [animation.id]);
 
   // Sync currentFrameIndex with selection when not playing
@@ -92,7 +97,7 @@ function AnimationPlayer({ animation }: AnimationPlayerProps) {
     if (!isPlaying && selectedFrameIds.length > 0) {
       const selectedIndex = animation.frames.findIndex(f => f.id === selectedFrameIds[0]);
       if (selectedIndex !== -1 && selectedIndex !== currentFrameIndex) {
-        setCurrentFrameIndex(selectedIndex);
+        queueMicrotask(() => setCurrentFrameIndex(selectedIndex));
       }
     }
   }, [selectedFrameIds, animation.frames, isPlaying, currentFrameIndex]);

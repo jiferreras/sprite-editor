@@ -23,12 +23,14 @@ function CanvasViewport() {
   // Load image when spriteSheet changes
   useEffect(() => {
     if (!spriteSheet) {
-      setImage(null);
+      // Use a microtask to avoid synchronous setState in effect
+      queueMicrotask(() => setImage(null));
       return;
     }
 
     const img = new Image();
     img.onload = () => setImage(img);
+    img.onerror = () => setImage(null);
     img.src = spriteSheet.imageData;
   }, [spriteSheet]);
 

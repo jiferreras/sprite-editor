@@ -18,8 +18,7 @@ function highlightJson(json: string): string {
   // Apply syntax highlighting
   return escaped
     // Strings (keys and values)
-    .replace(/"([^"\\]*(\\.[^"\\]*)*)"/g, (match, content) => {
-      // Check if it's a key (followed by colon)
+    .replace(/"([^"\\]*(\\.[^"\\]*)*)"/g, (match) => {
       return `<span class="${styles.jsonString}">${match}</span>`;
     })
     // Numbers
@@ -35,14 +34,16 @@ function MetadataEditor({ metadata, onSave, placeholder = '{\n  \n}' }: Metadata
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
 
-  // Initialize from metadata prop
+  // Initialize from metadata prop using microtask to avoid sync setState in effect
   useEffect(() => {
     const jsonText = metadata && Object.keys(metadata).length > 0
       ? JSON.stringify(metadata, null, 2)
       : '';
-    setText(jsonText);
-    setError(null);
-    setIsDirty(false);
+    queueMicrotask(() => {
+      setText(jsonText);
+      setError(null);
+      setIsDirty(false);
+    });
   }, [metadata]);
 
   // Validate JSON on change
