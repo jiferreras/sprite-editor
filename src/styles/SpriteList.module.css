@@ -1,0 +1,169 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+}
+
+.emptyIcon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.emptyTitle {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.emptyHint {
+  font-size: 12px;
+}
+
+.spriteItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.spriteItem:hover {
+  border-color: var(--border-active);
+  background: var(--bg-elevated);
+}
+
+.spriteItem.selected {
+  border-color: var(--accent-primary);
+  background: rgba(0, 255, 136, 0.05);
+}
+
+.spriteHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.thumbnail {
+  width: 40px;
+  height: 40px;
+  background: 
+    repeating-conic-gradient(var(--bg-secondary) 0% 25%, var(--bg-primary) 0% 50%) 
+    50% / 8px 8px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumbnail canvas {
+  max-width: 100%;
+  max-height: 100%;
+  image-rendering: pixelated;
+}
+
+.spriteInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.spriteName {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spriteDimensions {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.deleteBtn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s;
+  opacity: 0;
+}
+
+.spriteItem:hover .deleteBtn {
+  opacity: 1;
+}
+
+.deleteBtn:hover {
+  background: var(--accent-danger);
+  color: white;
+}
+
+.spriteDetails {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.spriteItem.selected .spriteDetails {
+  display: flex;
+}
+
+.detailRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.detailRow label {
+  font-size: 11px;
+  width: 50px;
+  flex-shrink: 0;
+}
+
+.detailRow input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+.detailRow input[type="number"] {
+  width: 60px;
+  flex: none;
+}
+
+.coordsRow {
+  display: flex;
+  gap: 6px;
+}
+
+.coordsRow span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
